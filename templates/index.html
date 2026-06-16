@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FB Auto Dashboard — XK System</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161a22;
+    --surface2: #1e2330;
+    --border: #2a3040;
+    --accent: #1877f2;
+    --accent2: #00c7b7;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e8ecf0;
+    --muted: #6b7a8d;
+    --radius: 10px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  /* ─── Layout ─── */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 220px; background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; position: fixed; height: 100vh; z-index: 10;
+  }
+  .main { margin-left: 220px; flex: 1; display: flex; flex-direction: column; }
+
+  /* ─── Sidebar ─── */
+  .logo {
+    padding: 20px 16px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo h1 { font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
+  .logo span { font-size: 11px; color: var(--muted); }
+  .nav { padding: 12px 8px; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 13px; color: var(--muted); transition: all 0.15s;
+    margin-bottom: 2px; user-select: none;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(24,119,242,0.15); color: var(--accent); font-weight: 600; }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+  /* ─── Token bar ─── */
+  .token-bar {
+    background: var(--surface2); border-bottom: 1px solid var(--border);
+    padding: 10px 24px; display: flex; align-items: center; gap: 12px;
+  }
+  .token-bar label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .token-bar input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 12px; font-family: monospace;
+  }
+  .token-bar input:focus { outline: none; border-color: var(--accent); }
+  .token-status { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot.red { background: var(--red); }
+
+  /* ─── Content ─── */
+  .content { flex: 1; padding: 24px; overflow-y: auto; }
+  .page-header { margin-bottom: 20px; }
+  .page-header h2 { font-size: 20px; font-weight: 700; }
+  .page-header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* ─── Cards ─── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; margin-bottom: 16px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px; }
+
+  /* ─── Form elements ─── */
+  .form-row { display: grid; gap: 12px; margin-bottom: 12px; }
+  .form-row.cols2 { grid-template-columns: 1fr 1fr; }
+  .form-row.cols3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .form-group input, .form-group select, .form-group textarea {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 9px 12px; border-radius: 6px;
+    font-size: 13px; font-family: var(--font); transition: border 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none; border-color: var(--accent);
+  }
+  .form-group textarea { resize: vertical; min-height: 90px; }
+  .form-group select option { background: var(--surface2); }
+
+  /* ─── Buttons ─── */
+  .btn {
+    padding: 9px 18px; border-radius: 7px; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 600; font-family: var(--font); transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #1565c0; }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-success:hover { background: #059669; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* ─── Upload zones ─── */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: 8px;
+    padding: 28px; text-align: center; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(24,119,242,0.05); }
+  .upload-zone .icon { font-size: 32px; margin-bottom: 8px; }
+  .upload-zone p { font-size: 13px; color: var(--muted); }
+  .upload-zone strong { color: var(--accent); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .file-preview { margin-top: 10px; padding: 10px 14px; background: var(--surface2); border-radius: 6px; font-size: 12px; color: var(--text); display: flex; align-items: center; justify-content: space-between; }
+  .file-preview .clear { background: none; border: none; color: var(--red); cursor: pointer; font-size: 14px; }
+
+  /* ─── Page selector ─── */
+  .page-selector { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .page-chip {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border);
+    cursor: pointer; font-size: 12px; transition: all 0.15s; background: var(--surface2);
+  }
+  .page-chip:hover { border-color: var(--accent); }
+  .page-chip.selected { border-color: var(--accent); background: rgba(24,119,242,0.15); color: var(--accent); }
+  .page-chip img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--border); }
+
+  /* ─── Activity log ─── */
+  .log-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .log-table th { padding: 8px 12px; text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+  .log-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  .log-table tr:last-child td { border: none; }
+  .badge { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+
+  /* ─── Toast ─── */
+  #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 16px; font-size: 13px;
+    display: flex; align-items: center; gap: 10px; min-width: 280px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4); animation: slideIn 0.2s ease;
+  }
+  .toast.success { border-left: 3px solid var(--green); }
+  .toast.error { border-left: 3px solid var(--red); }
+  .toast.info { border-left: 3px solid var(--accent); }
+  @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* ─── Loading spinner ─── */
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ─── Sections ─── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ─── Stats row ─── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .stat-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-card .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .stat-card .value.blue { color: var(--accent); }
+  .stat-card .value.green { color: var(--green); }
+  .stat-card .value.yellow { color: var(--yellow); }
+
+  /* ─── Tabs ─── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; background: var(--surface2); padding: 4px; border-radius: 8px; width: fit-content; }
+  .tab { padding: 7px 16px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--muted); transition: all 0.15s; }
+  .tab.active { background: var(--surface); color: var(--text); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ─── Targeting toggle ─── */
+  .targeting-toggle { display: flex; gap: 8px; margin-bottom: 12px; }
+  .t-btn { flex: 1; padding: 9px; text-align: center; border-radius: 7px; border: 1px solid var(--border); cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.15s; color: var(--muted); }
+  .t-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(24,119,242,0.1); }
+
+  /* ─── Progress ─── */
+  .progress-bar { height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.3s; }
+
+  .separator { height: 1px; background: var(--border); margin: 16px 0; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .flex-end { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .result-box { background: var(--surface2); border-radius: 8px; padding: 14px; font-size: 13px; margin-top: 12px; }
+  .result-box .result-id { font-family: monospace; color: var(--accent2); font-size: 12px; word-break: break-all; }
+
+  /* ─── Sidebar status ─── */
+  .sidebar-footer { padding: 12px; border-top: 1px solid var(--border); }
+  .user-info { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .user-info .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="app">
+  <!-- ═══ SIDEBAR ════════════════════════════════════════════════════════ -->
+  <aside class="sidebar">
+    <div class="logo">
+      <h1>📘 FB Auto</h1>
+      <span>XK Automation System</span>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" onclick="showSection('dashboard')">
+        <span class="icon">📊</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showSection('post-text')">
+        <span class="icon">✍️</span> Đăng Bài Text
+      </div>
+      <div class="nav-item" onclick="showSection('post-photo')">
+        <span class="icon">🖼️</span> Đăng Ảnh
+      </div>
+      <div class="nav-item" onclick="showSection('post-reels')">
+        <span class="icon">🎬</span> Đăng Reels
+      </div>
+      <div class="nav-divider"></div>
+      <div class="nav-item" onclick="showSection('create-camp')">
+        <span class="icon">📣</span> Tạo Campaign
+      </div>
+      <div class="nav-item" onclick="showSection('activity')">
+        <span class="icon">📋</span> Lịch Sử
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-info" id="user-info-box">
+        <div class="avatar">?</div>
+        <span style="color:var(--muted)">Chưa xác thực</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══ MAIN ══════════════════════════════════════════════════════════ -->
+  <div class="main">
+    <!-- Token bar -->
+    <div class="token-bar">
+      <label>🔑 System User Token:</label>
+      <input type="password" id="global-token" placeholder="EAAxxxx... (dán token vào đây)" oninput="resetTokenStatus()">
+      <button class="btn btn-ghost btn-sm" onclick="verifyToken()">Xác thực</button>
+      <button class="btn btn-ghost btn-sm" onclick="saveCurrentToken()">Lưu token</button>
+      <button class="btn btn-ghost btn-sm" onclick="useSavedToken()">Dùng token đã lưu</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteSavedToken()">Xóa</button>
+      <div class="token-status">
+        <div class="dot" id="token-dot"></div>
+        <span id="token-label">Chưa xác thực</span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ─── DASHBOARD ──────────────────────────────────────────── -->
+      <div class="section active" id="sec-dashboard">
+        <div class="page-header">
+          <h2>📊 Dashboard</h2>
+          <p>Tổng quan hoạt động Facebook Automation</p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="label">Pages đã load</div><div class="value blue" id="stat-pages">0</div></div>
+          <div class="stat-card"><div class="label">Ad Accounts</div><div class="value yellow" id="stat-adacc">0</div></div>
+          <div class="stat-card"><div class="label">Bài đã đăng</div><div class="value green" id="stat-posted">0</div></div>
+          <div class="stat-card"><div class="label">Campaigns tạo</div><div class="value" id="stat-camps">0</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔌 Kết nối & Load dữ liệu</div>
+          <div class="form-row cols2">
+            <div>
+              <button class="btn btn-primary" onclick="loadPages()" id="btn-load-pages">
+                📄 Load danh sách Pages
+              </button>
+              <p class="hint" style="margin-top:6px">Lấy tất cả Pages mà token có quyền quản lý</p>
+            </div>
+            <div>
+              <button class="btn btn-ghost" onclick="loadAdAccounts()" id="btn-load-adacc">
+                💼 Load Ad Accounts
+              </button>
+              <p class="hint" style="margin-top:6px">Lấy danh sách tài khoản quảng cáo (XK11→XK46)</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="pages-list-card" style="display:none">
+          <div class="card-title">📄 Danh sách Pages</div>
+          <div id="pages-list-content"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Hoạt động gần đây</div>
+          <div id="dashboard-log">
+            <p style="color:var(--muted);font-size:13px;text-align:center;padding:20px">Chưa có hoạt động nào</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── POST TEXT ──────────────────────────────────────────── -->
+      <div class="section" id="sec-post-text">
+        <div class="page-header">
+          <h2>✍️ Đăng Bài Text</h2>
+          <p>Đăng bài viết text (có thể kèm link Shopee) lên Facebook Page</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Chọn Page đăng bài</div>
+          <div class="page-selector" id="ps-text">
+            <p style="color:var(--muted);font-size:13px">Vui lòng load Pages từ Dashboard trước</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Nội dung bài viết</div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label>Nội dung bài viết *</label>
+            <textarea id="txt-message" placeholder="Nhập nội dung bài viết...&#10;💡 Tip: Viết caption hấp dẫn, có call-to-action"></textarea>
+          </div>
+          <div class="form-row cols2">
+            <div class="form-group">
+              <label>Link Shopee Affiliate (tùy chọn)</label>
+              <input type="url" id="txt-link" placeholder="https://shp.ee/xxxxx">
+            </div>
+            <div class="form-group">
+              <label>Lên lịch đăng (tùy chọn)</label>
+              <input type="datetime-local" id="txt-schedule">
+            </div>
+          </div>
+          <div class="separator"></div>
+          <div class="flex-end">
+            <button class="btn btn-primary" onclick="doPostText()" id="btn-post-text">
+              📤 Đăng Bài Ngay
+            </button>
+          </div>
+          <div id="result-text"></div>
+        </div>
+      </div>
+
+      <!-- ─── POST PHOTO ─────────────────────────────────────────── -->
+      <div class="section" id="sec-post-photo">
+        <div class="page-header">
+          <h2>🖼️ Đăng Ảnh</h2>
+          <p>Upload và đăng ảnh sản phẩm kèm caption lên Facebook Page</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Chọn Page đăng ảnh</div>
+          <div class="page-selector" id="ps-photo">
+            <p style="color:var(--muted);font-size:13px">Vui lòng load Pages từ Dashboard trước</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Upload ảnh & Nội dung</div>
+          <div class="upload-zone" id="photo-zone" onclick="document.getElementById('photo-input').click()">
+            <div class="icon">🖼️</div>
+            <p><strong>Click để chọn ảnh</strong> hoặc kéo thả vào đây</p>
+            <p>JPG, PNG, GIF — tối đa 10MB</p>
+            <input type="file" id="photo-input" accept="image/*" onchange="previewFile('photo-input','photo-preview','photo-zone')">
+          </div>
+          <div id="photo-preview"></div>
+          <div class="form-group" style="margin:12px 0">
+            <label>Caption bài viết *</label>
+            <textarea id="photo-caption" placeholder="Mô tả sản phẩm, kèm emoji, hashtag..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>Link Shopee Affiliate</label>
+            <input type="url" id="photo-link" placeholder="https://shp.ee/xxxxx">
+          </div>
+          <div class="flex-end" style="margin-top:16px">
+            <button class="btn btn-primary" onclick="doPostPhoto()" id="btn-post-photo">
+              📤 Đăng Ảnh
+            </button>
+          </div>
+          <div id="result-photo"></div>
+        </div>
+      </div>
+
+      <!-- ─── POST REELS ─────────────────────────────────────────── -->
+      <div class="section" id="sec-post-reels">
+        <div class="page-header">
+          <h2>🎬 Đăng Reels</h2>
+          <p>Upload video ngắn dạng Reels với link Shopee affiliate</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Chọn Page đăng Reels</div>
+          <div class="page-selector" id="ps-reels">
+            <p style="color:var(--muted);font-size:13px">Vui lòng load Pages từ Dashboard trước</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Upload Video & Nội dung</div>
+          <div class="upload-zone" id="video-zone" onclick="document.getElementById('video-input').click()">
+            <div class="icon">🎬</div>
+            <p><strong>Click để chọn nhiều video</strong> hoặc kéo thả vào đây</p>
+            <p>MP4, MOV — khuyến nghị 9:16 (dọc) — tối đa 500MB/video</p>
+            <input type="file" id="video-input" accept="video/*" multiple onchange="previewFile('video-input','video-preview','video-zone')">
+          </div>
+          <div id="video-preview"></div>
+
+          <div class="form-row cols2" style="margin-top:12px">
+            <div class="form-group">
+              <label>Tiêu đề Reels</label>
+              <input type="text" id="reels-title" placeholder="Review sản phẩm hot...">
+            </div>
+            <div class="form-group">
+              <label>Caption</label>
+              <label style="display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;color:var(--text)">
+                <input type="checkbox" id="reels-link-only" checked style="width:auto">
+                <span>Chỉ đăng: Mua ngay: link Shopee</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Link Shopee Affiliate *</label>
+            <textarea id="reels-links" placeholder="Mỗi dòng 1 link, theo đúng thứ tự video đã chọn&#10;https://shp.ee/link-video-1&#10;https://shp.ee/link-video-2"></textarea>
+            <p class="hint">Nhập 1 link để dùng chung cho tất cả video, hoặc nhập số dòng link bằng số video.</p>
+          </div>
+          <div class="form-group">
+            <label>Mô tả thêm</label>
+            <textarea id="reels-desc" placeholder="Để trống nếu caption chỉ cần Mua ngay: link Shopee"></textarea>
+          </div>
+          <div class="separator"></div>
+          <div class="flex-end">
+            <button class="btn btn-success" onclick="doPostReels()" id="btn-post-reels">
+              🎬 Đăng Reels Ngay
+            </button>
+          </div>
+          <div id="reels-progress" style="display:none">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:4px">Đang upload video...</p>
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:30%"></div></div>
+          </div>
+          <div id="result-reels"></div>
+        </div>
+      </div>
+
+      <!-- ─── CREATE CAMPAIGN ────────────────────────────────────── -->
+      <div class="section" id="sec-create-camp">
+        <div class="page-header">
+          <h2>📣 Tạo Campaign Ads</h2>
+          <p>Tạo Campaign + Ad Set theo template XK — Budget Shopee Affiliate</p>
+        </div>
+
+        <!-- Step 1: Campaign -->
+        <div class="card">
+          <div class="card-title">Bước 1 — Thông tin Campaign</div>
+          <div class="form-row cols2">
+            <div class="form-group">
+              <label>Chọn Ad Account *</label>
+              <select id="camp-adacc">
+                <option value="">-- Load Ad Accounts từ Dashboard --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Mục tiêu Campaign *</label>
+              <select id="camp-objective" onchange="updateObjectiveUI()">
+                <option value="LINK_CLICKS">🔗 Traffic (Link Click → Shopee)</option>
+                <option value="POST_ENGAGEMENT">❤️ Engagement (Tương tác bài viết)</option>
+                <option value="VIDEO_VIEWS">▶️ Video Views (Reels Views)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row cols2">
+            <div class="form-group">
+              <label>Tên Campaign *</label>
+              <input type="text" id="camp-name" placeholder="[PC] Áo Thun Nam — Traffic — 16/06">
+            </div>
+            <div class="form-group">
+              <label>Trạng thái khởi tạo</label>
+              <select id="camp-status">
+                <option value="PAUSED">⏸️ Tắt (PAUSED) — Khuyến nghị</option>
+                <option value="ACTIVE">▶️ Bật ngay (ACTIVE)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex-end">
+            <button class="btn btn-primary" onclick="doCreateCampaign()" id="btn-create-camp">
+              ➕ Tạo Campaign
+            </button>
+          </div>
+          <div id="result-camp"></div>
+        </div>
+
+        <!-- Step 2: Ad Set -->
+        <div class="card" id="adset-card" style="opacity:0.4;pointer-events:none">
+          <div class="card-title">Bước 2 — Cài đặt Ad Set</div>
+          <div class="form-row cols2">
+            <div class="form-group">
+              <label>Tên Ad Set *</label>
+              <input type="text" id="adset-name" placeholder="AdSet — Nữ 25-44 — HN+HCM">
+            </div>
+            <div class="form-group">
+              <label>Ngân sách ngày (VND) *</label>
+              <input type="number" id="adset-budget" value="100000" min="10000" step="10000">
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label>Chọn Page quảng cáo (tùy chọn)</label>
+            <select id="adset-page">
+              <option value="">-- Không chọn Page --</option>
+            </select>
+          </div>
+
+          <label style="font-size:12px;color:var(--muted);font-weight:500">Loại Targeting</label>
+          <div class="targeting-toggle" style="margin-top:6px">
+            <div class="t-btn active" id="tb-advantage" onclick="setTargeting('advantage')">⚡ Advantage+ (Bôi trơn)</div>
+            <div class="t-btn" id="tb-manual" onclick="setTargeting('manual')">🎯 Manual (Tùy chỉnh)</div>
+          </div>
+
+          <!-- Manual targeting options -->
+          <div id="manual-targeting" style="display:none">
+            <div class="form-row cols3">
+              <div class="form-group">
+                <label>Tuổi tối thiểu</label>
+                <input type="number" id="age-min" value="18" min="13" max="65">
+              </div>
+              <div class="form-group">
+                <label>Tuổi tối đa</label>
+                <input type="number" id="age-max" value="65" min="13" max="65">
+              </div>
+              <div class="form-group">
+                <label>Giới tính</label>
+                <select id="gender-select">
+                  <option value="">Tất cả</option>
+                  <option value="2">Nữ</option>
+                  <option value="1">Nam</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-end">
+            <button class="btn btn-success" onclick="doCreateAdSet()" id="btn-create-adset">
+              ➕ Tạo Ad Set
+            </button>
+          </div>
+          <div id="result-adset"></div>
+        </div>
+      </div>
+
+      <!-- ─── ACTIVITY LOG ───────────────────────────────────────── -->
+      <div class="section" id="sec-activity">
+        <div class="page-header">
+          <h2>📋 Lịch Sử Hoạt Động</h2>
+          <p>Tất cả các thao tác đã thực hiện trong phiên làm việc</p>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+            <div class="card-title" style="margin:0">Log hoạt động</div>
+            <button class="btn btn-ghost btn-sm" onclick="loadActivity()">🔄 Làm mới</button>
+          </div>
+          <div id="activity-table">
+            <p style="color:var(--muted);font-size:13px;text-align:center;padding:20px">Chưa có hoạt động</p>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════════════════
+const state = {
+  token: '',
+  appPassword: sessionStorage.getItem('appPassword') || '',
+  savedToken: null,
+  pages: [],
+  adAccounts: [],
+  selectedPage: { text: null, photo: null, reels: null },
+  currentCampaignId: null,
+  targeting: 'advantage',
+  postedCount: 0,
+  campsCount: 0
+};
+
+// ══════════════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════════════════
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (id === 'activity') loadActivity();
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// TOKEN
+// ══════════════════════════════════════════════════════════════════════════
+function getToken() {
+  return document.getElementById('global-token').value.trim();
+}
+
+function getApiHeaders(extra={}) {
+  const headers = {...extra};
+  if (state.appPassword) headers['X-App-Password'] = state.appPassword;
+  return headers;
+}
+
+async function apiFetch(url, options={}) {
+  const headers = getApiHeaders(options.headers || {});
+  const response = await fetch(url, {...options, headers});
+  if (response.status !== 401) return response;
+
+  const password = prompt('Nhập mật khẩu dashboard');
+  if (!password) return response;
+  state.appPassword = password;
+  sessionStorage.setItem('appPassword', password);
+  return fetch(url, {...options, headers: getApiHeaders(options.headers || {})});
+}
+
+function tokenPayload(extra={}) {
+  const token = getToken();
+  return token ? {token, ...extra} : {use_saved_token: true, ...extra};
+}
+
+function setVerifiedUser(user, token='') {
+  if (token) {
+    state.token = token;
+    document.getElementById('global-token').value = token;
+  }
+  document.getElementById('token-dot').className = 'dot green';
+  document.getElementById('token-label').textContent = user.name;
+  const box = document.getElementById('user-info-box');
+  box.innerHTML = `<div class="avatar">${user.name[0]}</div><span>${user.name}</span>`;
+}
+
+function resetTokenStatus() {
+  state.token = '';
+  document.getElementById('token-dot').className = 'dot';
+  document.getElementById('token-label').textContent = 'Chưa xác thực';
+}
+
+async function verifyToken() {
+  const token = getToken();
+  if (!token) return toast('Vui lòng nhập token', 'error');
+  toast('Đang xác thực token...', 'info');
+  try {
+    const r = await apiFetch('/api/verify-token', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({token})
+    });
+    const data = await r.json();
+    if (data.success) {
+      setVerifiedUser(data.user, token);
+      toast(`✅ Xác thực thành công: ${data.user.name}`, 'success');
+    } else {
+      document.getElementById('token-dot').className = 'dot red';
+      document.getElementById('token-label').textContent = 'Token lỗi';
+      toast('❌ Token không hợp lệ: ' + data.error, 'error');
+    }
+  } catch(e) { toast('Lỗi kết nối server: ' + e.message, 'error'); }
+}
+
+async function saveCurrentToken() {
+  const token = getToken();
+  if (!token) return toast('Vui lòng nhập token trước khi lưu', 'error');
+  try {
+    const r = await apiFetch('/api/verify-token', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({token, save_token: true})
+    });
+    const data = await r.json();
+    if (data.success) {
+      setVerifiedUser(data.user, token);
+      await loadSavedTokenInfo();
+      toast('✅ Đã lưu token vào database', 'success');
+    } else {
+      toast('❌ ' + data.error, 'error');
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+}
+
+async function useSavedToken() {
+  try {
+    const r = await apiFetch('/api/token/saved/use', {method: 'POST'});
+    const data = await r.json();
+    if (data.success) {
+      setVerifiedUser(data.user, data.token);
+      toast(`✅ Đang dùng token đã lưu: ${data.user.name}`, 'success');
+    } else {
+      toast('❌ ' + data.error, 'error');
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+}
+
+async function deleteSavedToken() {
+  if (!confirm('Xóa token đã lưu khỏi database?')) return;
+  try {
+    const r = await apiFetch('/api/token/saved', {method: 'DELETE'});
+    const data = await r.json();
+    if (data.success) {
+      state.savedToken = null;
+      toast('✅ Đã xóa token đã lưu', 'success');
+    } else {
+      toast('❌ ' + data.error, 'error');
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+}
+
+async function loadSavedTokenInfo() {
+  try {
+    const r = await apiFetch('/api/token/saved');
+    const data = await r.json();
+    if (data.success && data.has_token) {
+      state.savedToken = data;
+      document.getElementById('token-label').textContent = `Đã lưu: ${data.user.name || data.masked_token}`;
+    }
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// LOAD PAGES
+// ══════════════════════════════════════════════════════════════════════════
+async function loadPages() {
+  const token = getToken();
+  if (!token && !state.savedToken?.has_token) return toast('Vui lòng nhập token hoặc lưu token trước', 'error');
+  const btn = document.getElementById('btn-load-pages');
+  btn.innerHTML = '<div class="spinner"></div> Đang load...';
+  btn.disabled = true;
+
+  try {
+    const r = await apiFetch('/api/pages', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(tokenPayload())
+    });
+    const data = await r.json();
+    if (data.success) {
+      state.pages = data.pages;
+      document.getElementById('stat-pages').textContent = data.total;
+      renderPages();
+      renderPageSelectors();
+      renderAdSetPageDropdown();
+      toast(`✅ Đã load ${data.total} Pages`, 'success');
+      document.getElementById('pages-list-card').style.display = 'block';
+    } else {
+      toast('❌ ' + data.error, 'error');
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+
+  btn.innerHTML = '📄 Load danh sách Pages';
+  btn.disabled = false;
+}
+
+function renderPages() {
+  const html = state.pages.map(p => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid var(--border);font-size:13px">
+      <span style="font-size:20px">📄</span>
+      <div style="flex:1">
+        <div style="font-weight:600">${p.name}</div>
+        <div style="color:var(--muted);font-size:11px">ID: ${p.id} ${p.fan_count ? '• ' + p.fan_count.toLocaleString() + ' followers' : ''}</div>
+      </div>
+      <span style="color:var(--green);font-size:11px">✅ Có quyền</span>
+    </div>
+  `).join('');
+  document.getElementById('pages-list-content').innerHTML = html || '<p style="color:var(--muted);font-size:13px">Không tìm thấy Page nào</p>';
+}
+
+function renderPageSelectors() {
+  ['text','photo','reels'].forEach(type => {
+    const el = document.getElementById('ps-' + type);
+    el.innerHTML = state.pages.map(p => `
+      <div class="page-chip" id="chip-${type}-${p.id}" onclick="selectPage('${type}','${p.id}','${p.name.replace(/'/g,"\\'")}','${p.access_token}')">
+        <span>📄</span> ${p.name}
+      </div>
+    `).join('') || '<p style="color:var(--muted);font-size:13px">Không có Page nào</p>';
+  });
+}
+
+function selectPage(type, id, name, token) {
+  state.selectedPage[type] = {id, name, token};
+  document.querySelectorAll(`#ps-${type} .page-chip`).forEach(c => c.classList.remove('selected'));
+  document.getElementById(`chip-${type}-${id}`)?.classList.add('selected');
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// LOAD AD ACCOUNTS
+// ══════════════════════════════════════════════════════════════════════════
+async function loadAdAccounts() {
+  const token = getToken();
+  if (!token && !state.savedToken?.has_token) return toast('Vui lòng nhập token hoặc lưu token trước', 'error');
+  const btn = document.getElementById('btn-load-adacc');
+  btn.innerHTML = '<div class="spinner"></div> Đang load...';
+  btn.disabled = true;
+
+  try {
+    const r = await apiFetch('/api/ad-accounts', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(tokenPayload())
+    });
+    const data = await r.json();
+    if (data.success) {
+      state.adAccounts = data.accounts;
+      document.getElementById('stat-adacc').textContent = data.accounts.length;
+      // Populate dropdown
+      const sel = document.getElementById('camp-adacc');
+      sel.innerHTML = '<option value="">-- Chọn Ad Account --</option>' +
+        data.accounts.map(a => `<option value="${a.id}">${a.name} (${a.id})</option>`).join('');
+      toast(`✅ Đã load ${data.accounts.length} Ad Accounts`, 'success');
+    } else {
+      toast('❌ ' + data.error, 'error');
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+
+  btn.innerHTML = '💼 Load Ad Accounts';
+  btn.disabled = false;
+}
+
+function renderAdSetPageDropdown() {
+  const sel = document.getElementById('adset-page');
+  sel.innerHTML = '<option value="">-- Không chọn Page --</option>' +
+    state.pages.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// POST TEXT
+// ══════════════════════════════════════════════════════════════════════════
+async function doPostText() {
+  const page = state.selectedPage.text;
+  if (!page) return toast('Vui lòng chọn Page đăng bài', 'error');
+  const message = document.getElementById('txt-message').value.trim();
+  if (!message) return toast('Vui lòng nhập nội dung bài viết', 'error');
+
+  const link = document.getElementById('txt-link').value.trim();
+  const schedRaw = document.getElementById('txt-schedule').value;
+  const scheduled_time = schedRaw ? Math.floor(new Date(schedRaw).getTime()/1000) : null;
+
+  const btn = document.getElementById('btn-post-text');
+  btn.innerHTML = '<div class="spinner"></div> Đang đăng...';
+  btn.disabled = true;
+
+  try {
+    const r = await apiFetch('/api/post/text', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({page_token: page.token, page_id: page.id, page_name: page.name, message, link, scheduled_time})
+    });
+    const data = await r.json();
+    const res = document.getElementById('result-text');
+    if (data.success) {
+      state.postedCount++;
+      document.getElementById('stat-posted').textContent = state.postedCount;
+      toast('✅ Đăng bài thành công!', 'success');
+      res.innerHTML = `<div class="result-box">✅ Đăng thành công lên <strong>${page.name}</strong><br>Post ID: <span class="result-id">${data.post_id}</span></div>`;
+    } else {
+      toast('❌ Lỗi: ' + data.error, 'error');
+      res.innerHTML = `<div class="result-box" style="border-left:3px solid var(--red)">❌ ${data.error}</div>`;
+    }
+  } catch(e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
+
+  btn.innerHTML = '📤 Đăng Bài Ngay';
+  btn.disabled = false;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// POST PHOTO
+// ══════════════════════════════════════════════════════════════════════════
+async function doPostPhoto() {
+  const page = state.selectedPage.photo;
+  if (!page) return toast('Vui lòng chọn Page', 'error');
+  const photoInput = document.getElementById('photo-input');
+  if (!photoInput.files[0]) return toast('Vui lòng chọn ảnh', 'error');
+  const caption = document.getElementById('photo-caption').value.trim();
+
+  const fd = new FormData();
+  fd.append('photo', photoInput.files[0]);
+  fd.append('page_token', page.token);
+  fd.append('page_id', page.id);
+  fd.append('page_name', page.name);
+  fd.append('message', caption);
+  fd.append('link', document.getElementById('photo-link').value.trim());
+
+  const btn = document.getElementById('btn-post-photo');
+  btn.innerHTML = '<div class="spinner"></div> Đang upload...';
+  btn.disabled = true;
+
+  try {
+    const r = await apiFetch('/api/post/photo', { method: 'POST', body: fd });
+    const data = await r.json();
+    const res = document.getElementById('result-photo');
+    if (data.success) {
+      state.postedCount++;
+      document.getElementById('stat-posted').textContent = state.postedCount;
+      toast('✅ Đăng ảnh thành công!', 'success');
+      res.innerHTML = `<div class="result-box">✅ Đăng ảnh thành công lên <strong>${page.name}</strong><br>Photo ID: <span class="result-id">${data.photo_id}</span></div>`;
+    } else {
+      toast('❌ ' + data.error, 'error');
+      res.innerHTML = `<div class="result-box" style="border-left:3px solid var(--red)">❌ ${data.error}</div>`;
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+
+  btn.innerHTML = '📤 Đăng Ảnh';
+  btn.disabled = false;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// POST REELS
+// ══════════════════════════════════════════════════════════════════════════
+async function doPostReels() {
+  const page = state.selectedPage.reels;
+  if (!page) return toast('Vui lòng chọn Page', 'error');
+  const videoInput = document.getElementById('video-input');
+  const videos = Array.from(videoInput.files);
+  if (!videos.length) return toast('Vui lòng chọn video', 'error');
+  const links = document.getElementById('reels-links').value
+    .split(/\r?\n/)
+    .map(link => link.trim())
+    .filter(Boolean);
+  if (!links.length) return toast('Vui lòng nhập link Shopee', 'error');
+  if (videos.length > 1 && links.length !== 1 && links.length !== videos.length) {
+    return toast(`Số link phải bằng số video (${videos.length}) hoặc chỉ nhập 1 link dùng chung`, 'error');
+  }
+
+  const fd = new FormData();
+  videos.forEach(video => fd.append('videos', video));
+  fd.append('page_token', page.token);
+  fd.append('page_id', page.id);
+  fd.append('page_name', page.name);
+  fd.append('title', document.getElementById('reels-title').value.trim());
+  fd.append('description', document.getElementById('reels-desc').value.trim());
+  fd.append('links', links.join('\n'));
+  fd.append('link_only', document.getElementById('reels-link-only').checked ? '1' : '0');
+
+  const btn = document.getElementById('btn-post-reels');
+  btn.innerHTML = `<div class="spinner"></div> Đang upload ${videos.length} video...`;
+  btn.disabled = true;
+  document.getElementById('reels-progress').style.display = 'block';
+
+  // Animate progress bar
+  let prog = 10;
+  const pi = setInterval(() => {
+    prog = Math.min(prog + Math.random() * 8, 85);
+    document.getElementById('progress-fill').style.width = prog + '%';
+  }, 800);
+
+  try {
+    const r = await apiFetch('/api/post/reels', { method: 'POST', body: fd });
+    clearInterval(pi);
+    document.getElementById('progress-fill').style.width = '100%';
+    const data = await r.json();
+    const res = document.getElementById('result-reels');
+    if (data.success) {
+      const posted = data.success_count ?? 1;
+      state.postedCount += posted;
+      document.getElementById('stat-posted').textContent = state.postedCount;
+      toast(`✅ Đã đăng ${posted}/${data.total ?? 1} Reels`, 'success');
+      const rows = (data.results || [{success:true, filename: videos[0].name, video_id: data.video_id}])
+        .map(item => {
+          if (!item.success) return `<div style="color:var(--red)">❌ ${item.filename}: ${item.error}</div>`;
+          const postId = item.post_id ? `<br><span style="color:var(--muted)">Post ID:</span> <span class="result-id">${item.post_id}</span>` : '';
+          const link = item.permalink_url ? `<br><a href="${item.permalink_url}" target="_blank" style="color:var(--accent2)">Mở Reels</a>` : '';
+          return `<div>✅ ${item.filename}: <span class="result-id">${item.video_id}</span>${postId}${link}</div>`;
+        })
+        .join('');
+      res.innerHTML = `<div class="result-box">Reels đã xử lý trên <strong>${page.name}</strong><br>${rows}<br><span style="color:var(--muted);font-size:11px">Lưu ý: Video đang xử lý, có thể mất vài phút để hiển thị</span></div>`;
+    } else {
+      toast('❌ ' + data.error, 'error');
+      res.innerHTML = `<div class="result-box" style="border-left:3px solid var(--red)">❌ ${data.error}</div>`;
+    }
+  } catch(e) {
+    clearInterval(pi);
+    toast('Lỗi: ' + e.message, 'error');
+  }
+
+  btn.innerHTML = '🎬 Đăng Reels Ngay';
+  btn.disabled = false;
+  setTimeout(() => { document.getElementById('reels-progress').style.display = 'none'; }, 2000);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// CREATE CAMPAIGN
+// ══════════════════════════════════════════════════════════════════════════
+async function doCreateCampaign() {
+  const token = getToken();
+  if (!token && !state.savedToken?.has_token) return toast('Vui lòng nhập token hoặc lưu token trước', 'error');
+  const ad_account_id = document.getElementById('camp-adacc').value;
+  if (!ad_account_id) return toast('Vui lòng chọn Ad Account', 'error');
+  const campaign_name = document.getElementById('camp-name').value.trim();
+  if (!campaign_name) return toast('Vui lòng nhập tên Campaign', 'error');
+
+  const btn = document.getElementById('btn-create-camp');
+  btn.innerHTML = '<div class="spinner"></div> Đang tạo...';
+  btn.disabled = true;
+
+  try {
+    const r = await apiFetch('/api/ads/create-campaign', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(tokenPayload({
+        ad_account_id,
+        campaign_name,
+        objective: document.getElementById('camp-objective').value,
+        status: document.getElementById('camp-status').value
+      }))
+    });
+    const data = await r.json();
+    const res = document.getElementById('result-camp');
+    if (data.success) {
+      state.currentCampaignId = data.campaign_id;
+      state.campsCount++;
+      document.getElementById('stat-camps').textContent = state.campsCount;
+      toast('✅ Tạo Campaign thành công!', 'success');
+      res.innerHTML = `<div class="result-box">✅ Campaign tạo thành công!<br>Campaign ID: <span class="result-id">${data.campaign_id}</span></div>`;
+      // Unlock adset
+      const adsetCard = document.getElementById('adset-card');
+      adsetCard.style.opacity = '1';
+      adsetCard.style.pointerEvents = 'auto';
+      // Pre-fill adset name
+      document.getElementById('adset-name').value = campaign_name + ' — AdSet 01';
+    } else {
+      toast('❌ ' + data.error, 'error');
+      res.innerHTML = `<div class="result-box" style="border-left:3px solid var(--red)">❌ ${data.error}</div>`;
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+
+  btn.innerHTML = '➕ Tạo Campaign';
+  btn.disabled = false;
+}
+
+async function doCreateAdSet() {
+  const token = getToken();
+  if (!token && !state.savedToken?.has_token) return toast('Vui lòng nhập token hoặc lưu token trước', 'error');
+  if (!state.currentCampaignId) return toast('Vui lòng tạo Campaign trước', 'error');
+
+  const adset_name = document.getElementById('adset-name').value.trim();
+  const daily_budget = document.getElementById('adset-budget').value;
+  if (!adset_name || !daily_budget) return toast('Điền đầy đủ thông tin Ad Set', 'error');
+
+  const genderVal = document.getElementById('gender-select').value;
+  const payload = tokenPayload({
+    ad_account_id: document.getElementById('camp-adacc').value,
+    campaign_id: state.currentCampaignId,
+    adset_name, daily_budget: parseInt(daily_budget),
+    targeting_type: state.targeting,
+    objective: document.getElementById('camp-objective').value,
+    page_id: document.getElementById('adset-page').value,
+    countries: ['VN'],
+    age_min: parseInt(document.getElementById('age-min').value || 18),
+    age_max: parseInt(document.getElementById('age-max').value || 65),
+    genders: genderVal ? [parseInt(genderVal)] : []
+  });
+
+  const btn = document.getElementById('btn-create-adset');
+  btn.innerHTML = '<div class="spinner"></div> Đang tạo Ad Set...';
+  btn.disabled = true;
+
+  try {
+    const r = await apiFetch('/api/ads/create-adset', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await r.json();
+    const res = document.getElementById('result-adset');
+    if (data.success) {
+      toast('✅ Tạo Ad Set thành công!', 'success');
+      res.innerHTML = `<div class="result-box">✅ Ad Set tạo thành công!<br>AdSet ID: <span class="result-id">${data.adset_id}</span><br><span style="color:var(--yellow);font-size:12px">⚠️ Tiếp theo: Tạo Ad Creative & Ad trong Business Manager</span></div>`;
+    } else {
+      toast('❌ ' + data.error, 'error');
+      res.innerHTML = `<div class="result-box" style="border-left:3px solid var(--red)">❌ ${data.error}</div>`;
+    }
+  } catch(e) { toast('Lỗi: ' + e.message, 'error'); }
+
+  btn.innerHTML = '➕ Tạo Ad Set';
+  btn.disabled = false;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// UI HELPERS
+// ══════════════════════════════════════════════════════════════════════════
+function setTargeting(type) {
+  state.targeting = type;
+  document.getElementById('tb-advantage').classList.toggle('active', type === 'advantage');
+  document.getElementById('tb-manual').classList.toggle('active', type === 'manual');
+  document.getElementById('manual-targeting').style.display = type === 'manual' ? 'block' : 'none';
+}
+
+function previewFile(inputId, previewId, zoneId) {
+  const input = document.getElementById(inputId);
+  const files = Array.from(input.files);
+  if (!files.length) return;
+  const preview = document.getElementById(previewId);
+  const rows = files.map(file => {
+    const size = (file.size / 1024 / 1024).toFixed(1);
+    return `<span>${file.name.startsWith('video') || file.type.startsWith('video') ? '🎬' : '🖼️'} ${file.name} (${size} MB)</span>`;
+  }).join('');
+  preview.innerHTML = `
+    <div class="file-preview">
+      <span style="display:flex;flex-direction:column;gap:4px">${rows}</span>
+      <button class="clear" onclick="clearFile('${inputId}','${previewId}','${zoneId}')">✕</button>
+    </div>`;
+}
+
+function clearFile(inputId, previewId, zoneId) {
+  document.getElementById(inputId).value = '';
+  document.getElementById(previewId).innerHTML = '';
+}
+
+function updateObjectiveUI() {}
+
+async function loadActivity() {
+  try {
+    const r = await apiFetch('/api/activity');
+    const data = await r.json();
+    const logs = data.logs;
+    const el = document.getElementById('activity-table');
+    const dash = document.getElementById('dashboard-log');
+    if (!logs.length) {
+      const empty = '<p style="color:var(--muted);font-size:13px;text-align:center;padding:20px">Chưa có hoạt động nào</p>';
+      el.innerHTML = empty; dash.innerHTML = empty; return;
+    }
+    const tableHtml = `
+      <table class="log-table">
+        <thead><tr><th>Thời gian</th><th>Page</th><th>Thao tác</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+        <tbody>${logs.map(l => `
+          <tr>
+            <td style="color:var(--muted)">${l.time}</td>
+            <td>${l.page || '—'}</td>
+            <td>${l.action}</td>
+            <td><span class="badge ${l.status.includes('✅') ? 'badge-green' : 'badge-red'}">${l.status}</span></td>
+            <td style="color:var(--muted);font-size:11px;font-family:monospace">${l.detail}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+    el.innerHTML = tableHtml;
+    // Dashboard log (last 5)
+    dash.innerHTML = `<table class="log-table"><thead><tr><th>Thời gian</th><th>Thao tác</th><th>Trạng thái</th><th>Chi tiết</th></tr></thead>
+      <tbody>${logs.slice(0,5).map(l => `<tr>
+        <td style="color:var(--muted)">${l.time}</td>
+        <td>${l.action}</td>
+        <td><span class="badge ${l.status.includes('✅') ? 'badge-green' : 'badge-red'}">${l.status}</span></td>
+        <td style="color:var(--muted);font-size:11px">${l.detail}</td></tr>`).join('')}</tbody></table>`;
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════════════════════════════
+function toast(msg, type='info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icons = {success:'✅', error:'❌', info:'ℹ️'};
+  el.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════════════════
+loadSavedTokenInfo();
+setInterval(loadActivity, 30000); // Auto-refresh log every 30s
+</script>
+</body>
+</html>
