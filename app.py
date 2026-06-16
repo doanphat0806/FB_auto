@@ -12,6 +12,7 @@ import json
 import time
 import uuid
 import sqlite3
+import re
 from datetime import datetime
 from werkzeug.utils import secure_filename
 
@@ -133,6 +134,46 @@ def verify_facebook_token(token):
     if 'error' in result:
         return False, None, result['error'].get('message', 'Token không hợp lệ')
     return True, result, ''
+
+def extract_video_id_from_url(*urls):
+    for url in urls:
+        if not url:
+            continue
+        match = re.search(r'/(?:reel|videos)/(\d+)', url)
+        if match:
+            return match.group(1)
+        match = re.search(r'[?&]v=(\d+)', url)
+        if match:
+            return match.group(1)
+    return ''
+
+def normalize_page_post(post):
+    attachments = post.get('attachments', {}).get('data', [])
+    attachment = attachments[0] if attachments else {}
+    target = attachment.get('target') or {}
+    permalink_url = post.get('permalink_url') or target.get('url') or ''
+    media_type = attachment.get('media_type') or attachment.get('type') or post.get('status_type', '')
+    target_id = target.get('id', '')
+    video_id = ''
+    if 'video' in (media_type or '').lower():
+        video_id = target_id
+    video_id = video_id or extract_video_id_from_url(permalink_url, target.get('url', ''))
+
+    return {
+        'id': post.get('id', ''),
+        'object_story_id': post.get('id', ''),
+        'message': post.get('message', ''),
+        'story': post.get('story', ''),
+        'created_time': post.get('created_time', ''),
+        'permalink_url': permalink_url,
+        'status_type': post.get('status_type', ''),
+        'media_type': media_type,
+        'title': attachment.get('title', ''),
+        'description': attachment.get('description', ''),
+        'target_id': target_id,
+        'video_id': video_id,
+        'full_picture': post.get('full_picture', '')
+    }
 
 def log_activity(action, status, detail, page_name=""):
     activity_log.insert(0, {
@@ -368,6 +409,63 @@ def get_ad_accounts():
         accounts = result.get('data', [])
         return jsonify({'success': True, 'accounts': accounts})
     except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/api/page-posts', methods=['POST'])
+def get_page_posts():
+    data = request.json or {}
+    page_token = (data.get('page_token') or '').strip()
+    page_id = (data.get('page_id') or '').strip()
+    page_name = data.get('page_name', '')
+    source = data.get('source', 'promotable_posts')
+    max_posts = int(data.get('max_posts', 500))
+    max_posts = max(1, min(max_posts, 2000))
+
+    if not page_token or not page_id:
+        return jsonify({'success': False, 'error': 'Thiếu page_token hoặc page_id'})
+
+    endpoint = 'promotable_posts' if source == 'promotable_posts' else 'published_posts'
+    fields = (
+        'id,message,story,created_time,permalink_url,status_type,full_picture,'
+        'attachments{media_type,type,title,description,target,url}'
+    )
+
+    posts = []
+    url = f'{FB_API_BASE}/{page_id}/{endpoint}'
+    params = {
+        'access_token': page_token,
+        'fields': fields,
+        'limit': 100
+    }
+
+    try:
+        while url and len(posts) < max_posts:
+            resp = requests.get(url, params=params, timeout=30)
+            result = resp.json()
+            if 'error' in result:
+                error_msg = result['error'].get('message', 'Lỗi load bài viết Page')
+                log_activity('Load bài Page', '❌ Lỗi', error_msg, page_name)
+                return jsonify({'success': False, 'error': error_msg})
+
+            for post in result.get('data', []):
+                posts.append(normalize_page_post(post))
+                if len(posts) >= max_posts:
+                    break
+
+            next_url = result.get('paging', {}).get('next')
+            url = next_url if next_url and len(posts) < max_posts else None
+            params = None
+
+        log_activity('Load bài Page', '✅ Thành công', f"{len(posts)} bài từ {endpoint}", page_name)
+        return jsonify({
+            'success': True,
+            'posts': posts,
+            'total': len(posts),
+            'source': endpoint,
+            'truncated': len(posts) >= max_posts
+        })
+    except Exception as e:
+        log_activity('Load bài Page', '❌ Lỗi', str(e), page_name)
         return jsonify({'success': False, 'error': str(e)})
 
 # ─── API: Đăng bài thường (text/ảnh) ────────────────────────────────────────

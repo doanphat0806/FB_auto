@@ -542,6 +542,36 @@
           </div>
           <div id="result-adset"></div>
         </div>
+
+        <!-- Step 3: Page Posts -->
+        <div class="card">
+          <div class="card-title">Bước 3 — Load bài viết của Page</div>
+          <div class="form-row cols3">
+            <div class="form-group">
+              <label>Page cần lấy bài</label>
+              <select id="camp-post-page">
+                <option value="">-- Load Pages từ Dashboard --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Nguồn bài viết</label>
+              <select id="camp-post-source">
+                <option value="promotable_posts">Bài có thể chạy quảng cáo</option>
+                <option value="published_posts">Tất cả bài đã đăng</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Giới hạn tối đa</label>
+              <input type="number" id="camp-post-limit" value="500" min="1" max="2000" step="100">
+            </div>
+          </div>
+          <div class="flex-end">
+            <button class="btn btn-ghost" onclick="loadPagePostsForCampaign()" id="btn-load-page-posts">
+              📥 Load bài viết
+            </button>
+          </div>
+          <div id="page-posts-result"></div>
+        </div>
       </div>
 
       <!-- ─── ACTIVITY LOG ───────────────────────────────────────── -->
@@ -574,6 +604,7 @@ const state = {
   appPassword: sessionStorage.getItem('appPassword') || '',
   savedToken: null,
   pages: [],
+  pagePosts: [],
   adAccounts: [],
   selectedPage: { text: null, photo: null, reels: null },
   currentCampaignId: null,
@@ -740,6 +771,7 @@ async function loadPages() {
       renderPages();
       renderPageSelectors();
       renderAdSetPageDropdown();
+      renderCampaignPostPageDropdown();
       toast(`✅ Đã load ${data.total} Pages`, 'success');
       document.getElementById('pages-list-card').style.display = 'block';
     } else {
@@ -818,6 +850,13 @@ async function loadAdAccounts() {
 function renderAdSetPageDropdown() {
   const sel = document.getElementById('adset-page');
   sel.innerHTML = '<option value="">-- Không chọn Page --</option>' +
+    state.pages.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+}
+
+function renderCampaignPostPageDropdown() {
+  const sel = document.getElementById('camp-post-page');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">-- Chọn Page --</option>' +
     state.pages.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
 }
 
@@ -973,6 +1012,121 @@ async function doPostReels() {
   btn.innerHTML = '🎬 Đăng Reels Ngay';
   btn.disabled = false;
   setTimeout(() => { document.getElementById('reels-progress').style.display = 'none'; }, 2000);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// PAGE POSTS FOR CAMPAIGN
+// ══════════════════════════════════════════════════════════════════════════
+function escapeHtml(value='') {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function shortText(value='', max=90) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  return text.length > max ? text.slice(0, max - 1) + '…' : text;
+}
+
+function jsString(value='') {
+  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+async function copyText(value) {
+  if (!value) return toast('Không có dữ liệu để copy', 'error');
+  try {
+    await navigator.clipboard.writeText(value);
+    toast('✅ Đã copy', 'success');
+  } catch(e) {
+    toast('Không copy được tự động', 'error');
+  }
+}
+
+async function loadPagePostsForCampaign() {
+  const pageId = document.getElementById('camp-post-page').value;
+  if (!pageId) return toast('Vui lòng chọn Page', 'error');
+  const page = state.pages.find(p => p.id === pageId);
+  if (!page) return toast('Không tìm thấy Page đã chọn', 'error');
+
+  const btn = document.getElementById('btn-load-page-posts');
+  btn.innerHTML = '<div class="spinner"></div> Đang load bài...';
+  btn.disabled = true;
+
+  try {
+    const r = await apiFetch('/api/page-posts', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        page_id: page.id,
+        page_token: page.token,
+        page_name: page.name,
+        source: document.getElementById('camp-post-source').value,
+        max_posts: parseInt(document.getElementById('camp-post-limit').value || 500)
+      })
+    });
+    const data = await r.json();
+    if (data.success) {
+      state.pagePosts = data.posts;
+      renderCampaignPagePosts(data.posts, page.name, data);
+      toast(`✅ Đã load ${data.total} bài viết`, 'success');
+    } else {
+      toast('❌ ' + data.error, 'error');
+      document.getElementById('page-posts-result').innerHTML = `<div class="result-box" style="border-left:3px solid var(--red)">❌ ${data.error}</div>`;
+    }
+  } catch(e) {
+    toast('Lỗi: ' + e.message, 'error');
+  }
+
+  btn.innerHTML = '📥 Load bài viết';
+  btn.disabled = false;
+}
+
+function renderCampaignPagePosts(posts, pageName, meta={}) {
+  const el = document.getElementById('page-posts-result');
+  if (!posts.length) {
+    el.innerHTML = `<div class="result-box">Không tìm thấy bài viết nào trên <strong>${escapeHtml(pageName)}</strong>.</div>`;
+    return;
+  }
+
+  const rows = posts.map((post, index) => {
+    const text = escapeHtml(shortText(post.message || post.story || post.title || post.description || '(Không có nội dung)'));
+    const media = escapeHtml(post.media_type || post.status_type || 'post');
+    const video = post.video_id ? `<button class="btn btn-ghost btn-sm" onclick="copyText('${jsString(post.video_id)}')">Copy Video ID</button>` : '';
+    const safeUrl = escapeHtml(post.permalink_url || '');
+    const link = post.permalink_url ? `<a href="${safeUrl}" target="_blank" style="color:var(--accent2)">Mở</a>` : '—';
+    return `
+      <tr>
+        <td>${index + 1}</td>
+        <td>
+          <div style="font-weight:600">${text}</div>
+          <div style="color:var(--muted);font-size:11px">${escapeHtml(post.created_time || '')}</div>
+        </td>
+        <td>${media}</td>
+        <td><span class="result-id">${escapeHtml(post.id)}</span></td>
+        <td>${post.video_id ? `<span class="result-id">${escapeHtml(post.video_id)}</span>` : '—'}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="copyText('${jsString(post.id)}')">Copy Post ID</button>
+          ${video}
+          ${post.permalink_url ? `<button class="btn btn-ghost btn-sm" onclick="copyText('${jsString(post.permalink_url)}')">Copy Link</button>` : ''}
+          ${link}
+        </td>
+      </tr>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="result-box">
+      <strong>${posts.length}</strong> bài viết từ <strong>${escapeHtml(pageName)}</strong>
+      ${meta.truncated ? '<span style="color:var(--yellow)"> — đã chạm giới hạn tải</span>' : ''}
+    </div>
+    <table class="log-table" style="margin-top:12px">
+      <thead>
+        <tr><th>#</th><th>Nội dung</th><th>Loại</th><th>Post ID</th><th>Video ID</th><th>Thao tác</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
 }
 
 // ══════════════════════════════════════════════════════════════════════════
